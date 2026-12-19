@@ -11,39 +11,141 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash   # active pipefail : un échec avant « | tee » n'est plus masqué
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 20
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Installer les dépendances
-        run: npm install --legacy-peer-deps
-
-      - name: Générer le projet Android
-        run: npx expo prebuild --platform android --no-install
-
-      - name: Construire l'APK
+      - name: 1. Versions et fichiers du projet
+        id: infos
+        continue-on-error: true
         run: |
-          chmod +x android/gradlew
-          cd android && ./gradlew assembleRelease --no-daemon
+          node -v; npm -v; java -version 2>&1 | head -1
+          echo "--- app.json ---"; cat app.json
+          echo "--- package.json ---"; cat package.json
 
-      - name: Conserver l'APK
+      - name: 2. Installer les dépendances
+        id: install
+        continue-on-error: true
+        run: npm install --legacy-peer-deps 2>&1 | tee install.log
+
+      - name: 3. Tests de la logique (45 tests)
+        id: tests
+        continue-on-error: true
+        run: node --test 2>&1 | tee tests.log
+
+      - name: 4. Contrôle de la configuration Expo
+        id: doctor
+        continue-on-error: true
+        run: npx expo-doctor 2>&1 | tee doctor.log
+
+      - name: 5. Générer le projet Android
+        id: prebuild
+        continue-on-error: true
+        run: npx expo prebuild --platform android --no-install 2>&1 | tee prebuild.log
+
+      - name: 6. Vérifier TOUTES les ressources Android (avant la construction)
+        id: ressources
+        continue-on-error: true
+        run: |
+          python3 - <<'PY' 2>&1 | tee ressources.log
+          import os, re, sys, glob
+          RES = 'android/app/src/main/res'
+          MANIFESTE = 'android/app/src/main/AndroidManifest.xml'
+          definies = set()
+          for f in glob.glob(f'{RES}/**/*', recursive=True):
+              if os.path.isdir(f): continue
+              t = os.path.basename(os.path.dirname(f)).split('-')[0]
+              nom, ext = os.path.splitext(os.path.basename(f))
+              if t != 'values': definies.add((t, nom))
+              elif ext == '.xml':
+                  for m in re.finditer(r'<(color|string|style|dimen|bool|integer|array|string-array|attr|item)\s+[^>]*name="([^"]+)"', open(f, encoding='utf-8').read()):
+                      definies.add(('array' if m.group(1) == 'string-array' else m.group(1), m.group(2).replace('.', '_')))
+          manquantes = []
+          for f in glob.glob(f'{RES}/**/*.xml', recursive=True) + [MANIFESTE]:
+              for n, ligne in enumerate(open(f, encoding='utf-8'), 1):
+                  for m in re.finditer(r'@(?!android:)(color|drawable|mipmap|style|string|dimen|bool|integer|array|layout|xml|raw|anim)/([\w.]+)', ligne):
+                      cle = (m.group(1), m.group(2).replace('.', '_'))
+                      if cle in definies or cle[1].startswith('abc_'): continue  # abc_* : fournies par AppCompat
+                      if cle[0] == 'drawable' and ('color', cle[1]) in definies: continue
+                      manquantes.append(f'{f}:{n}  ->  {m.group(0)}')
+          if manquantes:
+              print(f'ECHEC : {len(manquantes)} ressource(s) introuvable(s) :')
+              print('\n'.join('  ' + x for x in manquantes)); sys.exit(1)
+          print(f'OK : toutes les ressources référencées existent ({len(definies)} définies).')
+          PY
+
+      - name: 7. Construire l'APK (toutes les erreurs sont listées, pas seulement la première)
+        id: gradle
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon --continue 2>&1 | tee ../gradle.log
+
+      - name: 8. Résumé lisible (page de l'exécution)
+        if: always()
+        run: |
+          marque() { if [ "$1" = "success" ]; then echo "✅ réussi"; elif [ "$1" = "skipped" ]; then echo "⏭ ignoré"; else echo "❌ ÉCHEC"; fi; }
+          {
+            echo "# Résultat de la construction"
+            echo "| Étape | Résultat |"
+            echo "|---|---|"
+            echo "| Installation des dépendances | $(marque '${{ steps.install.outcome }}') |"
+            echo "| Tests de la logique | $(marque '${{ steps.tests.outcome }}') |"
+            echo "| Contrôle Expo (expo-doctor) | $(marque '${{ steps.doctor.outcome }}') |"
+            echo "| Génération du projet Android | $(marque '${{ steps.prebuild.outcome }}') |"
+            echo "| Vérification des ressources | $(marque '${{ steps.ressources.outcome }}') |"
+            echo "| Construction de l'APK | $(marque '${{ steps.gradle.outcome }}') |"
+            echo
+            for f in doctor.log ressources.log; do
+              if [ -f "$f" ]; then echo "## $f"; echo '```'; tail -n 40 "$f"; echo '```'; fi
+            done
+            if [ -f tests.log ]; then echo "## tests.log"; echo '```'; grep -E "^# (tests|pass|fail)|not ok" tests.log || true; echo '```'; fi
+            if [ -f gradle.log ]; then
+              echo "## Erreurs de la construction"; echo '```'
+              awk '/What went wrong/{f=10} f&&f--' gradle.log | head -n 80
+              grep -E "error:|ERROR:|FAILED$" gradle.log | sort -u | head -n 40 || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 9. Conserver tous les journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journaux
+          path: |
+            *.log
+          if-no-files-found: ignore
+
+      - name: 10. Conserver l'APK
+        if: steps.gradle.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: compta-apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
-      - name: Publier l'APK (téléchargement direct)
+      - name: 11. Publier l'APK (téléchargement direct)
+        if: steps.gradle.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
           name: Compta APK ${{ github.run_number }}
           files: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: 12. Conclusion
+        if: always()
+        run: |
+          if [ "${{ steps.gradle.outcome }}" != "success" ]; then echo "La construction a échoué : voir le résumé en haut de la page."; exit 1; fi
