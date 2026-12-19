@@ -4,10 +4,12 @@
     "slug": "compta-app",
     "version": "2.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
     "backgroundColor": "#0b1020",
+    "splash": {
+      "backgroundColor": "#0b1020"
+    },
     "android": {
-      "package": "com.mareMirs.comptaapp"
+      "package": "com.maremirs.comptaapp"
     }
   }
 }
