@@ -2,14 +2,19 @@
   "expo": {
     "name": "Compta",
     "slug": "compta-app",
-    "version": "2.0.0",
+    "version": "3.0.0",
     "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#0b1020",
     "splash": {
       "backgroundColor": "#0b1020"
     },
+    "plugins": [
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ],
     "android": {
-      "package": "com.maremirs.comptaapp"
+      "package": "com.maremirs.comptaapp",
+      "versionCode": 3
     }
   }
 }

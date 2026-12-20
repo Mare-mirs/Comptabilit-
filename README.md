@@ -1,4 +1,4 @@
-# 📘 COMPTA — Livre de caisse et banque (Expo Snack, SDK 51)
+# 📘 COMPTA — Livre de caisse et banque (Expo SDK 51)
 
 ## La logique de calcul (une seule vérité)
 
@@ -28,6 +28,9 @@
 | fichier CSV                              | `src/logique/exportCsv.js`                |
 | SQL                                      | `src/donnees/baseDeDonnees.js`            |
 | formats d'export proposés                | `src/ecrans/EcranBilan.js`                |
+| onglets, bouton ＋                        | `src/ecrans/Coquille.js`                  |
+| réglages, connexion au PC (écran)        | `src/ecrans/EcranReglages.js`             |
+| règles d'envoi au PC                     | `src/logique/synchro.js`                  |
 
 ## Structure
 
@@ -38,10 +41,11 @@ src/logique/     règles métier pures (testées) : argent, dates, calculs, repo
                  validation, recherche, nombreEnLettres, exportHtml, exportCsv, exportCommun
 src/donnees/     baseDeDonnees (SQLite), ouvertures (report)
 src/services/    fichiers (PDF / Word / CSV + partage natif)
-src/store/       etat, AppProvider
-src/ecrans/      EcranLivre, EcranBilan
+src/store/       etat, AppProvider (données + réglages + envoi), ThemeProvider (clair/sombre)
+src/ecrans/      Coquille (onglets), EcranAccueil, EcranLivre, EcranBilan, EcranReglages
 src/composants/  ui, entete, resume, liste, formulaires
-tests/           45 tests de la logique
+tests/           53 tests de la logique
+serveur-pc/      récepteur Node.js pour le PC + description du format d'envoi
 ```
 
 ## Tests
@@ -54,15 +58,19 @@ calculs (dont 2 000 tirages aléatoires), report mensuel, ventilation, validatio
 PDF (A4 paysage), Word (.doc) et CSV (Excel) sont de **vrais fichiers**, ouverts via le partage du téléphone.
 À tester dans Expo Go sur un téléphone (le partage de fichiers n'existe pas dans l'aperçu web de Snack).
 
+## Apparence et réglages
+- 4 écrans (barre du bas) : **Accueil** (tableau de bord en couleurs), **Écritures** (recherche + filtre recettes/dépenses), **Bilan** (tableau + exports), **Réglages**.
+- Mode **Automatique** (suit le téléphone), **Clair** ou **Sombre**, et 5 couleurs principales au choix. Tout est enregistré sur le téléphone.
+- Les couleurs sont dans `src/config/theme.js`. Un composant écrit ses styles avec `useStyles(creerStyles)` (jamais de couleur « en dur »).
+
+## Connexion au logiciel du PC
+L'application envoie les écritures **nouvelles, modifiées ou supprimées** vers une adresse web (HTTP/HTTPS), en JSON.
+- Réglages > « Connexion au logiciel du PC » : adresse (ex. `http://192.168.1.20:8080`), clé d'accès facultative, envoi automatique après chaque saisie, boutons Tester / Envoyer.
+- Hors connexion, tout reste sur le téléphone : les écritures partent au prochain envoi réussi.
+- Un renvoi ne crée jamais de doublon : chaque écriture a un identifiant unique (`uid`).
+- `serveur-pc/recepteur.js` est un récepteur prêt à l'emploi (Node.js, aucune installation) : il range tout dans `ecritures.json` et `ecritures.csv` (Excel). Pour brancher votre propre logiciel : `serveur-pc/PROTOCOLE.md`.
+- Règles d'envoi (pures, testées) : `src/logique/synchro.js` ; réseau : `src/services/synchro.js`.
+
 ## Fabriquer l'APK Android
-
-Sur un ordinateur, dans le dossier du projet (compte gratuit sur expo.dev requis) :
-
-```
-npm install
-npx eas-cli login
-npx eas-cli build -p android --profile preview
-```
-
-Le lien de téléchargement de l'APK s'affiche à la fin. Les fichiers `app.json`, `eas.json` et `babel.config.js` sont déjà prêts.
-L'identifiant Android est `com.mareMirs.comptaapp` : changez-le dans `app.json` avant la première construction si besoin.
+Automatique : chaque modification poussée sur la branche `main` de GitHub lance la construction (`.github/workflows/main.yml`).
+L'APK se télécharge dans l'onglet « Releases » du dépôt. Le projet autorise le HTTP simple (`expo-build-properties`) pour joindre un PC du réseau local.

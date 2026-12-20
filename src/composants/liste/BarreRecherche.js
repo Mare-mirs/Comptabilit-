@@ -1,9 +1,18 @@
 // BarreRecherche.js - Recherche dans les écritures du mois (libellé, n° de pièce, référence).
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors, radius, spacing } from '../../config/theme';
+import { radius, spacing } from '../../config/theme';
+import { useStyles } from '../../store/ThemeProvider';
+
+const creerStyles = (c) => StyleSheet.create({
+  barre: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: 1.5, borderColor: c.borderLight, paddingHorizontal: spacing.md },
+  loupe: { fontSize: 15, marginRight: spacing.sm },
+  saisie: { flex: 1, color: c.text, fontSize: 16, paddingVertical: 12 },
+  effacer: { color: c.textMuted, fontSize: 15, fontWeight: '800', paddingLeft: spacing.sm },
+});
 
 export default function BarreRecherche({ valeur, onChangeText }) {
+  const { c, styles } = useStyles(creerStyles);
   return (
     <View style={styles.barre}>
       <Text style={styles.loupe}>🔍</Text>
@@ -11,8 +20,8 @@ export default function BarreRecherche({ valeur, onChangeText }) {
         value={valeur}
         onChangeText={onChangeText}
         placeholder="Rechercher libellé, n°, référence…"
-        placeholderTextColor={colors.textFaint}
-        selectionColor={colors.accent}
+        placeholderTextColor={c.textFaint}
+        selectionColor={c.accent}
         autoCorrect={false}
         style={styles.saisie}
         returnKeyType="search"
@@ -25,10 +34,3 @@ export default function BarreRecherche({ valeur, onChangeText }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  barre: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
-  loupe: { fontSize: 14, marginRight: spacing.sm },
-  saisie: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 11 },
-  effacer: { color: colors.textMuted, fontSize: 14, fontWeight: '700', paddingLeft: spacing.sm },
-});

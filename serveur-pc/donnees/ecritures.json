@@ -1,0 +1,15 @@
+{
+  "tel-x-1": {
+    "uid": "tel-x-1",
+    "id": 1,
+    "date": "2026-12-18",
+    "numero": "7",
+    "libelle": "Vente; \"spéciale\"",
+    "reference": "=CMD",
+    "type": "recette",
+    "montant": 16000.5,
+    "caisse": 11000.5,
+    "banque": 5000,
+    "appareil": "tel-x"
+  }
+}

@@ -46,3 +46,7 @@ export const plageDuMois = (annee, mois) => ({
 // "19 décembre 2026"
 export const dateLongue = (date = new Date()) =>
   `${date.getDate()} ${MOIS[date.getMonth()].toLowerCase()} ${date.getFullYear()}`;
+
+// Hier (pour le raccourci « Hier » du formulaire)
+export const hierIso = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dateVersIso(d); };
+export const hierAffichage = () => isoVersAffichage(hierIso());

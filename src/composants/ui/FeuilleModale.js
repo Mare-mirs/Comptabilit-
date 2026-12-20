@@ -1,20 +1,41 @@
-// FeuilleModale.js - Fenêtre qui monte du bas de l'écran (formulaires, bilan, sélecteurs).
+// FeuilleModale.js - Fenêtre qui monte du bas de l'écran. `couleur` teinte l'en-tête (texte blanc).
 import React from 'react';
 import { View, Text, Modal, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
-import { colors, radius, spacing } from '../../config/theme';
+import { radius, spacing } from '../../config/theme';
+import { useStyles } from '../../store/ThemeProvider';
 
-export default function FeuilleModale({ visible, titre, onClose, children, pied }) {
+const creerStyles = (c) => StyleSheet.create({
+  flex: { flex: 1 },
+  fond: { flex: 1, backgroundColor: c.overlay, justifyContent: 'flex-end' },
+  zoneFermer: { flex: 1 },
+  feuille: { backgroundColor: c.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '94%', overflow: 'hidden' },
+  entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.lg },
+  titre: { fontSize: 19, fontWeight: '800', flex: 1 },
+  fermer: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  fermerTexte: { fontSize: 15, fontWeight: '800' },
+  contenu: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.lg },
+  pied: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface },
+});
+
+export default function FeuilleModale({ visible, titre, onClose, children, pied, couleur }) {
+  const { c, styles } = useStyles(creerStyles);
+  const fondEntete = couleur || c.surface;
+  const texteEntete = couleur ? c.blanc : c.text;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.fond}>
           <TouchableOpacity style={styles.zoneFermer} activeOpacity={1} onPress={onClose} accessibilityLabel="Fermer" />
           <View style={styles.feuille}>
-            <View style={styles.poignee} />
-            <View style={styles.entete}>
-              <Text style={styles.titre}>{titre}</Text>
-              <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityLabel="Fermer" style={styles.fermer}>
-                <Text style={styles.fermerTexte}>✕</Text>
+            <View style={[styles.entete, { backgroundColor: fondEntete }]}>
+              <Text style={[styles.titre, { color: texteEntete }]}>{titre}</Text>
+              <TouchableOpacity
+                onPress={onClose}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityLabel="Fermer"
+                style={[styles.fermer, { backgroundColor: couleur ? 'rgba(255,255,255,0.22)' : c.surfaceAlt }]}
+              >
+                <Text style={[styles.fermerTexte, { color: texteEntete }]}>✕</Text>
               </TouchableOpacity>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.contenu} showsVerticalScrollIndicator={false}>
@@ -27,20 +48,3 @@ export default function FeuilleModale({ visible, titre, onClose, children, pied 
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  fond: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  zoneFermer: { flex: 1 },
-  feuille: {
-    backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
-    borderWidth: 1, borderColor: colors.border, maxHeight: '92%', paddingTop: spacing.sm,
-  },
-  poignee: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderLight, marginBottom: spacing.sm },
-  entete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  titre: { color: colors.text, fontSize: 18, fontWeight: '800', flex: 1 },
-  fermer: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-  fermerTexte: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
-  contenu: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.lg },
-  pied: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
-});

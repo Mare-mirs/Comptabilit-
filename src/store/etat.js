@@ -1,6 +1,15 @@
 // etat.js - État global : valeurs de départ + reducer.
 const maintenant = new Date();
 
+export const reglagesParDefaut = {
+  mode: 'systeme',        // 'systeme' | 'clair' | 'sombre'
+  accent: 'violet',       // voir ACCENTS dans config/theme.js
+  syncUrl: '',            // adresse du logiciel du PC
+  syncToken: '',          // clé d'accès (facultative)
+  syncAuto: false,        // envoyer après chaque saisie
+  derniereSync: null,     // date ISO du dernier envoi réussi
+};
+
 export const etatInitial = {
   pret: false,
   erreurInit: null,
@@ -10,6 +19,8 @@ export const etatInitial = {
   ecritures: [],
   recherche: '',
   chargement: false,
+  reglages: reglagesParDefaut,
+  synchro: { enCours: false, enAttente: 0, resultat: null }, // resultat : { ok, message, date }
 };
 
 export function reducer(etat, action) {
@@ -20,6 +31,8 @@ export function reducer(etat, action) {
     case 'DONNEES': return { ...etat, ouverture: action.ouverture, ecritures: action.ecritures };
     case 'RECHERCHE': return { ...etat, recherche: action.recherche };
     case 'CHARGEMENT': return { ...etat, chargement: action.chargement };
+    case 'REGLAGES': return { ...etat, reglages: { ...etat.reglages, ...action.valeurs } };
+    case 'SYNC': return { ...etat, synchro: { ...etat.synchro, ...action.valeurs } };
     default: return etat;
   }
 }

@@ -1,39 +1,43 @@
-// Segment.js - Choix rapide entre 2 ou 3 options (Recette / Dépense, Caisse / Banque / Partagé).
+// Segment.js - Choix rapide entre 2 ou 3 options. L'option choisie est pleine et colorée.
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { colors, radius, spacing } from '../../config/theme';
+import { radius, spacing } from '../../config/theme';
+import { useStyles } from '../../store/ThemeProvider';
 
-export const Segment = ({ options, valeur, onChange, libelle, style }) => (
-  <View style={[styles.conteneur, style]}>
-    {libelle ? <Text style={styles.libelle}>{libelle}</Text> : null}
-    <View style={styles.rangee}>
-      {options.map((o) => {
-        const actif = o.valeur === valeur;
-        const couleur = o.couleur || colors.accent;
-        return (
-          <TouchableOpacity
-            key={o.valeur}
-            onPress={() => onChange(o.valeur)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityState={{ selected: actif }}
-            style={[styles.item, actif && { backgroundColor: couleur + '26', borderColor: couleur }]}
-          >
-            <Text style={[styles.texte, actif && { color: couleur }]}>{o.libelle}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  </View>
-);
-
-const styles = StyleSheet.create({
+const creerStyles = (c) => StyleSheet.create({
   conteneur: { marginBottom: spacing.md },
-  libelle: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginBottom: 6, letterSpacing: 0.4 },
+  libelle: { color: c.text, fontSize: 14, fontWeight: '700', marginBottom: 6 },
   rangee: { flexDirection: 'row', gap: spacing.sm },
   item: {
-    flex: 1, minHeight: 44, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center',
+    flex: 1, minHeight: 46, borderRadius: radius.md, borderWidth: 1.5, borderColor: c.borderLight,
+    backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4,
   },
-  texte: { color: colors.textMuted, fontSize: 14, fontWeight: '700' },
+  texte: { color: c.textMuted, fontSize: 14, fontWeight: '700' },
 });
+
+export const Segment = ({ options, valeur, onChange, libelle, style }) => {
+  const { c, styles } = useStyles(creerStyles);
+  return (
+    <View style={[styles.conteneur, style]}>
+      {libelle ? <Text style={styles.libelle}>{libelle}</Text> : null}
+      <View style={styles.rangee}>
+        {options.map((o) => {
+          const actif = o.valeur === valeur;
+          const couleur = o.couleur || c.accentFond;
+          return (
+            <TouchableOpacity
+              key={o.valeur}
+              onPress={() => onChange(o.valeur)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ selected: actif }}
+              style={[styles.item, actif && { backgroundColor: couleur, borderColor: couleur }]}
+            >
+              <Text style={[styles.texte, actif && { color: c.blanc }]}>{o.libelle}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+};

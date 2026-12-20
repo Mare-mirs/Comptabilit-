@@ -25,6 +25,7 @@ export const initialiserBase = async () => {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS synchro (id INTEGER PRIMARY KEY, empreinte TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(date);
   `);
 };
@@ -110,4 +111,67 @@ export const supprimerAncre = async (cle) => {
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM meta WHERE k IN (?, ?)', [cleCaisse(cle), cleBanque(cle)]);
   });
+};
+
+// ─── Toutes les écritures (pour l'envoi au PC) ───────────────────────────────
+
+export const listerToutes = async () => {
+  const db = await base();
+  return db.getAllAsync(`SELECT ${COLONNES} FROM entries ORDER BY date, id`);
+};
+
+// ─── Réglages (thème, connexion au PC) : table meta, clés « param_… » ────────
+
+export const lireParametres = async () => {
+  const db = await base();
+  const lignes = await db.getAllAsync("SELECT k, v FROM meta WHERE k LIKE 'param\\_%' ESCAPE '\\'");
+  const parametres = {};
+  for (const { k, v } of lignes) parametres[k] = v;
+  return parametres;
+};
+
+export const ecrireParametre = async (cle, valeur) => {
+  const db = await base();
+  await db.runAsync('INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)', [cle, String(valeur ?? '')]);
+};
+
+// Identifiant propre à ce téléphone (créé une fois), pour que le PC distingue plusieurs appareils
+export const lireAppareilId = async () => {
+  const db = await base();
+  const ligne = await db.getFirstAsync("SELECT v FROM meta WHERE k = 'appareil_id'");
+  if (ligne && ligne.v) return ligne.v;
+  const id = `tel-${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-4)}`;
+  await db.runAsync("INSERT OR REPLACE INTO meta(k, v) VALUES('appareil_id', ?)", [id]);
+  return id;
+};
+
+// ─── Suivi des envois : empreinte de chaque écriture au dernier envoi réussi ──
+
+export const lireEmpreintes = async () => {
+  const db = await base();
+  const lignes = await db.getAllAsync('SELECT id, empreinte FROM synchro');
+  const empreintes = {};
+  for (const l of lignes) empreintes[l.id] = l.empreinte;
+  return empreintes;
+};
+
+export const marquerEnvoyees = async (paires) => {
+  const db = await base();
+  await db.withTransactionAsync(async () => {
+    for (const { id, empreinte } of paires) {
+      await db.runAsync('INSERT OR REPLACE INTO synchro(id, empreinte) VALUES(?, ?)', [id, empreinte]);
+    }
+  });
+};
+
+export const oublierEnvoyees = async (ids) => {
+  const db = await base();
+  await db.withTransactionAsync(async () => {
+    for (const id of ids) await db.runAsync('DELETE FROM synchro WHERE id = ?', [id]);
+  });
+};
+
+export const viderEmpreintes = async () => {
+  const db = await base();
+  await db.runAsync('DELETE FROM synchro');
 };

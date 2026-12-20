@@ -1,18 +1,19 @@
 // FormulaireEcriture.js - Création ET modification d'une écriture (même formulaire, mêmes règles).
 // Validation -> logique/validation.js ; répartition caisse/banque -> logique/ventilation.js.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Alert, StyleSheet } from 'react-native';
-import { colors, radius, spacing, chiffres } from '../../config/theme';
+import { View, Text, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { radius, spacing, chiffres } from '../../config/theme';
 import {
   TYPE_RECETTE, TYPE_DEPENSE, VENTILATION_CAISSE, VENTILATION_BANQUE, VENTILATION_PARTAGE,
   DEVISE, LONGUEUR_MAX_LIBELLE, LONGUEUR_MAX_CHAMP,
 } from '../../config/constantes';
-import { aujourdhuiAffichage, isoVersAffichage, plageDuMois } from '../../logique/dates';
+import { aujourdhuiAffichage, hierAffichage, isoVersAffichage, plageDuMois } from '../../logique/dates';
 import { centimesVersSaisie, versCentimes, lireMontantEnCentimes, formaterMontantSigne, depuisCentimes } from '../../logique/argent';
 import { repartirMontant, ventilationDepuisEcriture } from '../../logique/ventilation';
 import { validerSaisieEcriture } from '../../logique/validation';
 import { useAppli } from '../../store/AppProvider';
-import { Bouton, ChampTexte, Segment, FeuilleModale } from '../ui';
+import { useStyles } from '../../store/ThemeProvider';
+import { Bouton, ChampTexte, Choix, FeuilleModale } from '../ui';
 
 // Nouvelle écriture : date du jour si elle est dans le mois affiché, sinon le 1er du mois affiché
 const formulaireVide = (annee, mois) => {
@@ -35,6 +36,7 @@ const formulaireDepuis = (e) => ({
 
 export default function FormulaireEcriture({ visible, ecriture, onClose }) {
   const { etat, actions } = useAppli();
+  const { c, styles } = useStyles(creerStyles);
   const [form, setForm] = useState(formulaireVide(etat.anneeCourante, etat.moisCourant));
   const [erreurs, setErreurs] = useState({});
   const [enCours, setEnCours] = useState(false);
@@ -68,7 +70,8 @@ export default function FormulaireEcriture({ visible, ecriture, onClose }) {
   };
 
   const estRecette = form.typeOp === TYPE_RECETTE;
-  const couleurType = estRecette ? colors.recette : colors.depense;
+  const couleurType = estRecette ? c.fondRecette : c.fondDepense;
+  const texteType = estRecette ? c.recette : c.depense;
 
   // Aperçu en direct de ce qui sera enregistré
   const montantC = lireMontantEnCentimes(form.montant);
@@ -79,62 +82,87 @@ export default function FormulaireEcriture({ visible, ecriture, onClose }) {
     ? repartirMontant({ typeOp: form.typeOp, montantCentimes: montantC, ventilation: form.ventilation, partCaisseCentimes: partC })
     : null;
 
+  const dateAuj = aujourdhuiAffichage();
+  const dateHier = hierAffichage();
+  const Raccourci = ({ libelle, valeur }) => (
+    <TouchableOpacity
+      onPress={() => changer('date', valeur)}
+      activeOpacity={0.8}
+      style={[styles.raccourci, form.date === valeur && { backgroundColor: c.accentFond, borderColor: c.accentFond }]}
+    >
+      <Text style={[styles.raccourciTexte, form.date === valeur && { color: c.blanc }]}>{libelle}</Text>
+    </TouchableOpacity>
+  );
+
   return (
     <FeuilleModale
       visible={visible}
-      titre={ecriture ? 'Modifier l\'écriture' : 'Nouvelle écriture'}
+      titre={ecriture ? "Modifier l'écriture" : (estRecette ? 'Nouvelle recette' : 'Nouvelle dépense')}
+      couleur={couleurType}
       onClose={onClose}
       pied={[
         <Bouton key="a" libelle="Annuler" variante="secondaire" onPress={onClose} style={{ flex: 1 }} />,
-        <Bouton key="b" libelle={ecriture ? 'Enregistrer les modifications' : 'Enregistrer'} onPress={enregistrer} charge={enCours} style={{ flex: 2 }} />,
+        <Bouton key="b" libelle={ecriture ? 'Enregistrer' : 'Ajouter'} couleur={couleurType} onPress={enregistrer} charge={enCours} style={{ flex: 2 }} />,
       ]}
     >
-      <Segment
-        options={[{ valeur: TYPE_RECETTE, libelle: '▲ Recette', couleur: colors.recette }, { valeur: TYPE_DEPENSE, libelle: '▼ Dépense', couleur: colors.depense }]}
+      <Choix
+        libelle="Type d'opération"
         valeur={form.typeOp}
         onChange={(v) => changer('typeOp', v)}
+        options={[
+          { valeur: TYPE_RECETTE, libelle: 'Recette (entrée)', icone: '▲', couleur: c.fondRecette },
+          { valeur: TYPE_DEPENSE, libelle: 'Dépense (sortie)', icone: '▼', couleur: c.fondDepense },
+        ]}
       />
 
       <ChampTexte
-        libelle={`MONTANT (${DEVISE})`}
+        libelle={`Montant en ${DEVISE}`}
         value={form.montant}
         onChangeText={(v) => changer('montant', v)}
         keyboardType="decimal-pad"
         placeholder="0"
         erreur={erreurs.montant}
-        style={styles.montant}
+        grand
+        couleur={texteType}
       />
 
       <ChampTexte
-        libelle="LIBELLÉ"
+        libelle="Description"
         value={form.libelle}
         onChangeText={(v) => changer('libelle', v)}
-        placeholder="Description de l'opération"
+        placeholder="Ex. Vente de marchandises, achat de fournitures…"
         maxLength={LONGUEUR_MAX_LIBELLE}
         erreur={erreurs.libelle}
       />
 
-      <View style={styles.rangee}>
-        <ChampTexte libelle="DATE" value={form.date} onChangeText={(v) => changer('date', v)} placeholder="jj/mm/aaaa" keyboardType="numbers-and-punctuation" erreur={erreurs.date} style={styles.moitie} />
-        <ChampTexte libelle="N° PIÈCE" value={form.numero} onChangeText={(v) => changer('numero', v)} placeholder="001" maxLength={LONGUEUR_MAX_CHAMP} erreur={erreurs.numero} style={styles.moitie} />
+      <ChampTexte
+        libelle="Date"
+        value={form.date}
+        onChangeText={(v) => changer('date', v)}
+        placeholder="jj/mm/aaaa"
+        keyboardType="numbers-and-punctuation"
+        erreur={erreurs.date}
+        style={styles.dateChamp}
+      />
+      <View style={styles.raccourcis}>
+        <Raccourci libelle="Aujourd'hui" valeur={dateAuj} />
+        <Raccourci libelle="Hier" valeur={dateHier} />
       </View>
 
-      <ChampTexte libelle="RÉFÉRENCE (facultatif)" value={form.reference} onChangeText={(v) => changer('reference', v)} placeholder="FAC-2026-001" maxLength={LONGUEUR_MAX_CHAMP} erreur={erreurs.reference} />
-
-      <Segment
-        libelle="PAYÉ / ENCAISSÉ PAR"
-        options={[
-          { valeur: VENTILATION_CAISSE, libelle: 'Caisse', couleur: colors.caisse },
-          { valeur: VENTILATION_BANQUE, libelle: 'Banque', couleur: colors.banque },
-          { valeur: VENTILATION_PARTAGE, libelle: 'Les deux', couleur: colors.accent },
-        ]}
+      <Choix
+        libelle="Payé / encaissé par"
         valeur={form.ventilation}
         onChange={(v) => changer('ventilation', v)}
+        options={[
+          { valeur: VENTILATION_CAISSE, libelle: 'Caisse', icone: '💵', couleur: c.fondCaisse },
+          { valeur: VENTILATION_BANQUE, libelle: 'Banque', icone: '🏦', couleur: c.fondBanque },
+          { valeur: VENTILATION_PARTAGE, libelle: 'Les deux', icone: '⚖️', couleur: c.accentFond },
+        ]}
       />
 
       {form.ventilation === VENTILATION_PARTAGE ? (
         <ChampTexte
-          libelle={`PART EN CAISSE (${DEVISE})`}
+          libelle={`Part payée en caisse (${DEVISE})`}
           value={form.partCaisse}
           onChangeText={(v) => changer('partCaisse', v)}
           keyboardType="decimal-pad"
@@ -144,12 +172,17 @@ export default function FormulaireEcriture({ visible, ecriture, onClose }) {
         />
       ) : null}
 
-      <View style={[styles.apercu, { borderColor: couleurType + '55' }]}>
-        <Text style={[styles.apercuTitre, { color: couleurType }]}>{estRecette ? 'RECETTE' : 'DÉPENSE'} · ce qui sera enregistré</Text>
+      <View style={styles.rangee}>
+        <ChampTexte libelle="N° de pièce" value={form.numero} onChangeText={(v) => changer('numero', v)} placeholder="001" maxLength={LONGUEUR_MAX_CHAMP} erreur={erreurs.numero} style={styles.moitie} />
+        <ChampTexte libelle="Référence" value={form.reference} onChangeText={(v) => changer('reference', v)} placeholder="Facultatif" maxLength={LONGUEUR_MAX_CHAMP} erreur={erreurs.reference} style={styles.moitie} />
+      </View>
+
+      <View style={[styles.apercu, { borderColor: couleurType, backgroundColor: estRecette ? c.recetteSoft : c.depenseSoft }]}>
+        <Text style={[styles.apercuTitre, { color: texteType }]}>{estRecette ? 'Recette' : 'Dépense'} · ce qui sera enregistré</Text>
         {apercu ? (
           <View style={styles.apercuLignes}>
-            {apercu.caisse !== 0 && <Text style={[styles.apercuTexte, chiffres]}>Caisse  <Text style={{ color: colors.caisse }}>{formaterMontantSigne(depuisCentimes(apercu.caisse))}</Text></Text>}
-            {apercu.banque !== 0 && <Text style={[styles.apercuTexte, chiffres]}>Banque  <Text style={{ color: colors.banque }}>{formaterMontantSigne(depuisCentimes(apercu.banque))}</Text></Text>}
+            {apercu.caisse !== 0 && <Text style={[styles.apercuTexte, chiffres]}>💵 Caisse  <Text style={{ color: c.caisse }}>{formaterMontantSigne(depuisCentimes(apercu.caisse))}</Text></Text>}
+            {apercu.banque !== 0 && <Text style={[styles.apercuTexte, chiffres]}>🏦 Banque  <Text style={{ color: c.banque }}>{formaterMontantSigne(depuisCentimes(apercu.banque))}</Text></Text>}
           </View>
         ) : <Text style={styles.apercuAttente}>Saisissez un montant valide.</Text>}
       </View>
@@ -157,13 +190,16 @@ export default function FormulaireEcriture({ visible, ecriture, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  montant: { marginTop: spacing.xs },
+const creerStyles = (c) => StyleSheet.create({
   rangee: { flexDirection: 'row', gap: spacing.sm },
   moitie: { flex: 1 },
-  apercu: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.surfaceAlt, marginTop: spacing.xs },
-  apercuTitre: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  apercuLignes: { flexDirection: 'row', gap: spacing.xl, marginTop: 6 },
-  apercuTexte: { color: colors.textMuted, fontSize: 15, fontWeight: '700' },
-  apercuAttente: { color: colors.textFaint, fontSize: 13, marginTop: 6 },
+  dateChamp: { marginBottom: spacing.sm },
+  raccourcis: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  raccourci: { paddingHorizontal: spacing.lg, paddingVertical: 9, borderRadius: radius.full, borderWidth: 1.5, borderColor: c.borderLight, backgroundColor: c.surface },
+  raccourciTexte: { color: c.textMuted, fontSize: 14, fontWeight: '800' },
+  apercu: { borderWidth: 1.5, borderRadius: radius.lg, padding: spacing.md, marginTop: spacing.xs },
+  apercuTitre: { fontSize: 14, fontWeight: '800' },
+  apercuLignes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xl, marginTop: 6 },
+  apercuTexte: { color: c.text, fontSize: 16, fontWeight: '800' },
+  apercuAttente: { color: c.textMuted, fontSize: 14, marginTop: 6 },
 });

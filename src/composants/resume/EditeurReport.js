@@ -1,7 +1,8 @@
 // EditeurReport.js - Saisie manuelle du report (solde initial) du mois affiché.
 import React, { useEffect, useState } from 'react';
 import { Text, Alert, StyleSheet } from 'react-native';
-import { colors, spacing } from '../../config/theme';
+import { spacing } from '../../config/theme';
+import { useStyles } from '../../store/ThemeProvider';
 import { DEVISE } from '../../config/constantes';
 import { MOIS } from '../../config/textes';
 import { centimesVersSaisie, versCentimes } from '../../logique/argent';
@@ -9,8 +10,13 @@ import { validerOuverture } from '../../logique/validation';
 import { useAppli } from '../../store/AppProvider';
 import { Bouton, ChampTexte, FeuilleModale } from '../ui';
 
+const creerStyles = (c) => StyleSheet.create({
+  explication: { color: c.textMuted, fontSize: 14, lineHeight: 20, marginBottom: spacing.lg },
+});
+
 export default function EditeurReport({ visible, onClose }) {
   const { etat, actions } = useAppli();
+  const { styles } = useStyles(creerStyles);
   const [caisse, setCaisse] = useState('');
   const [banque, setBanque] = useState('');
   const [erreurs, setErreurs] = useState({});
@@ -51,8 +57,8 @@ export default function EditeurReport({ visible, onClose }) {
         Le report est normalement automatique : c'est le solde final du mois précédent. Saisissez-le à la main uniquement pour le
         premier mois d'utilisation, ou pour recaler la caisse et la banque sur la réalité (relevé bancaire, comptage de caisse).
       </Text>
-      <ChampTexte libelle={`CAISSE (${DEVISE})`} value={caisse} onChangeText={setCaisse} keyboardType="numbers-and-punctuation" erreur={erreurs.caisse} />
-      <ChampTexte libelle={`BANQUE (${DEVISE})`} value={banque} onChangeText={setBanque} keyboardType="numbers-and-punctuation" erreur={erreurs.banque} />
+      <ChampTexte libelle={`Caisse (${DEVISE})`} value={caisse} onChangeText={setCaisse} keyboardType="numbers-and-punctuation" erreur={erreurs.caisse} />
+      <ChampTexte libelle={`Banque (${DEVISE})`} value={banque} onChangeText={setBanque} keyboardType="numbers-and-punctuation" erreur={erreurs.banque} />
       {etat.ouverture.manuel ? (
         <Bouton
           libelle="Revenir au report automatique"
@@ -64,7 +70,3 @@ export default function EditeurReport({ visible, onClose }) {
     </FeuilleModale>
   );
 }
-
-const styles = StyleSheet.create({
-  explication: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: spacing.lg },
-});
